@@ -3,7 +3,7 @@
 # Usage: docker run --rm --shm-size=1g -v "$PWD:/repo:ro" archlinux:latest bash /repo/packaging/aur/test.sh [version]
 set -euo pipefail
 
-pacman -Syu --noconfirm --needed base-devel git namcap pacman-contrib unzip xorg-server-xvfb xorg-xauth >/dev/null
+pacman -Syu --noconfirm --needed base-devel git namcap pacman-contrib unzip asar nodejs xorg-server-xvfb xorg-xauth >/dev/null
 useradd -m builder
 # makepkg clones a commit: copy the checkout and commit it, so uncommitted edits get tested too.
 cp -a /repo /src && chown -R builder /src

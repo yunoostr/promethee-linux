@@ -30,7 +30,7 @@ fi
 
 sed -e "s/^pkgrel=.*/pkgrel=$pkgrel/" -e "s/^_commit=[^ ]*/_commit=$commit/" "$here/PKGBUILD" |
   docker run --rm -i -v "$here:/aur:ro" archlinux:latest bash -c "
-    pacman -Syu --noconfirm --needed base-devel git pacman-contrib unzip >/dev/null && useradd -m builder &&
+    pacman -Syu --noconfirm --needed base-devel git pacman-contrib unzip asar nodejs >/dev/null && useradd -m builder &&
     cd /home/builder && cat > PKGBUILD && chown builder PKGBUILD &&
     su builder -c '/aur/bump.sh . $version >&2 && makepkg --printsrcinfo > .SRCINFO' &&
     tar c PKGBUILD .SRCINFO" | tar x -C "$aur"
