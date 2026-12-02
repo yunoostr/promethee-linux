@@ -44,7 +44,7 @@ download() {  # <file> <url>
 # fails minutes in, after ~450 MB of downloads, with a node-gyp or C++ error.
 check_tools() {
   local cxx=${CXX:-g++} tool missing=()
-  local tools=(unzip node python3 make "$cxx")
+  local tools=(unzip tar node python3 make "$cxx")
   if [ -n "$SOURCES" ]; then tools+=(asar node-gyp); else tools+=(curl npx); fi
   for tool in "${tools[@]}"; do command -v "$tool" >/dev/null || missing+=("$tool"); done
   if [ ${#missing[@]} -gt 0 ]; then
@@ -118,6 +118,27 @@ fetch_mac_app() {
   "${ASAR_CMD[@]}" extract "$RES/app.asar" app
 }
 
+# Promethee 1.4.3 stopped shipping the SQLite module's sources (only its macOS binary): without a
+# binding.gyp there is nothing to compile, so fetch the same version's sources from npm.
+fetch_sqlite_sources() {  # <module dir>
+  [ -f "$1/binding.gyp" ] && return
+  local version name tgz
+  version=$(node -p 'require(process.argv[1]).version' "$PWD/$1/package.json")
+  name=better-sqlite3-multiple-ciphers
+  tgz=$name-$version.tgz
+  log "No sources for $name $version in the app, fetching them from npm"
+  download "$tgz" "https://registry.npmjs.org/$name/-/$tgz"
+  if [ -z "$SOURCES" ]; then
+    # npm publishes each tarball's sha512 (SRI, base64) in the version's metadata
+    curl -fsSL -o npm.json "https://registry.npmjs.org/$name/$version"
+    check_hash "$tgz" \
+      "$(node -p 'require("./npm.json").dist.integrity.replace(/^sha512-/, "")')" \
+      "$(node -e 'const h=require("crypto").createHash("sha512");
+        require("fs").createReadStream(process.argv[1]).on("data",d=>h.update(d)).on("end",()=>process.stdout.write(h.digest("base64")))' "$tgz")"
+  fi
+  tar xzf "$tgz" --strip-components=1 -C "$1" package/binding.gyp package/src package/deps
+}
+
 # Drops macOS-only modules and recompiles SQLite for Linux.
 patch_natives() {
   log "Rebuilding native modules for Linux"
@@ -126,6 +147,7 @@ patch_natives() {
 
   local sqlite=app/node_modules/better-sqlite3-multiple-ciphers
   rm -rf "${sqlite:?}/bin" "${sqlite:?}/build"
+  fetch_sqlite_sources "$sqlite"
   (cd "$sqlite" && "${GYP_CMD[@]}" rebuild --release \
     --runtime=electron --target="$ELECTRON" --arch="$ARCH")
   # Keep only the addon: the rest of build/ (Makefiles, config.gypi, sqlite3.a) embeds build paths.

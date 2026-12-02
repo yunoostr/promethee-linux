@@ -82,7 +82,9 @@ install_desktop() {
   [ "${PROMETHEE_NO_DESKTOP:-}" = 1 ] && return 0
   [ -e /usr/share/applications/promethee.desktop ] && return 0
   [[ $ROOT == *[\"\`\$\\]* ]] && return 0   # can't be quoted in Exec= without desktop-file escaping
-  local size src dst entry
+  local size src dst entry icon=promethee
+  # 1.4.3 dropped the iconset and only ships a 1024px icon.png: point the entry straight at it.
+  [ -d "$CURRENT/resources/assets/icon.iconset" ] || icon=$CURRENT/resources/assets/icon.png
   for size in $ICON_SIZES; do
     src=$CURRENT/resources/assets/icon.iconset/icon_${size}x${size}.png
     dst=$ICONS/${size}x${size}/apps/promethee.png
@@ -92,7 +94,7 @@ install_desktop() {
 Type=Application
 Name=Promethee
 Exec=\"$ROOT/promethee\" %U
-Icon=promethee
+Icon=$icon
 Categories=Office;
 StartupWMClass=promethee
 MimeType=x-scheme-handler/promethee;"
